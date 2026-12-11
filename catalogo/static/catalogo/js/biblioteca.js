@@ -139,4 +139,18 @@ document.addEventListener("DOMContentLoaded", () => {
     actualizarLimitesFecha();
     inputInicio.addEventListener("change", actualizarLimitesFecha);
   }
+
+  const inputBuscar = document.getElementById("input-buscar-catalogo");
+  const gridLibros = document.getElementById("grid-tarjetas-libros");
+  if (inputBuscar && gridLibros) {
+    const tarjetas = Array.from(gridLibros.querySelectorAll("article.card"));
+    const filtrarTarjetasEnVivo = () => {
+      const termino = inputBuscar.value.trim().toLowerCase();
+      tarjetas.forEach((card) => {
+        const textoCard = card.textContent.toLowerCase();
+        card.style.display = !termino || textoCard.includes(termino) ? "" : "none";
+      });
+    };
+    inputBuscar.addEventListener("input", filtrarTarjetasEnVivo);
+  }
 });

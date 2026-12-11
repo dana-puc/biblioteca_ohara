@@ -19,7 +19,7 @@
 
     {% if user.is_authenticated %}
       <nav class="nav-tabs" aria-label="Secciones principales">
-        <a href="{% url 'lista_catalogo' %}?seccion=catalogo" class="nav-tab {% if seccion == 'catalogo' %}active{% endif %}">Catálogo</a>
+        <a href="{% url 'lista_catalogo' %}?seccion=catalogo" class="nav-tab {% if seccion == 'catalogo' and not libro_detalle %}active{% endif %}">Catálogo</a>
         <a href="{% url 'lista_catalogo' %}?seccion=categorias" class="nav-tab {% if seccion == 'categorias' %}active{% endif %}">Categorías</a>
         <a href="{% url 'lista_catalogo' %}?seccion=prestamos" class="nav-tab {% if seccion == 'prestamos' %}active{% endif %}">Préstamos</a>
         {% if es_admin %}
@@ -347,65 +347,6 @@
           </table>
         </section>
       {% else %}
-        <div class="page-header-row">
-          <div>
-            <span class="page-kicker">Colección · Ohara</span>
-            <h2 class="page-title">
-              {% if seccion == "categorias" %}Categorías del catálogo{% elif seccion == "prestamos" %}Préstamos de libros{% else %}Catálogo de libros{% endif %}
-            </h2>
-            <p class="page-subtitle">
-              Préstamos activos: <strong>{{ prestamos_usuario_actual }} / {{ max_prestamos_usuario }}</strong> (máximo 5 días por libro).
-            </p>
-          </div>
-          <div class="stats-row">
-            <div class="stat-box">
-              <span class="stat-num">{{ total_libros }}</span>
-              <span class="stat-label">Libros</span>
-            </div>
-            <div class="stat-box">
-              <span class="stat-num">{{ total_ejemplares }}</span>
-              <span class="stat-label">Ejemplares</span>
-            </div>
-            <div class="stat-box">
-              <span class="stat-num">{{ total_disponibles }}</span>
-              <span class="stat-label">Disponibles</span>
-            </div>
-          </div>
-        </div>
-
-        <section class="card-box">
-          <form method="get" action="{% url 'lista_catalogo' %}" class="toolbar-forms">
-            <input type="hidden" name="seccion" value="{{ seccion }}">
-            <input type="text" class="search-input" name="q" placeholder="Título, autor, código o categoría" value="{{ q|default:'' }}">
-            <select name="categoria">
-              <option value="">Todas las categorías</option>
-              {% for cat in categorias %}
-                <option value="{{ cat.pk }}" {% if categoria_seleccionada == cat.pk|stringformat:"s" %}selected{% endif %}>
-                  {{ cat.nombre }}
-                </option>
-              {% endfor %}
-            </select>
-            <button type="submit" class="btn-primary">Buscar</button>
-            {% if q or categoria_seleccionada %}
-              <a href="{% url 'lista_catalogo' %}?seccion={{ seccion }}" class="btn-secondary">Limpiar</a>
-            {% endif %}
-          </form>
-        </section>
-
-        {% if seccion == "categorias" %}
-          <section class="card-box">
-            <h3 class="sub-card-title">Filtrar por categoría</h3>
-            <div class="cat-filter-bar">
-              <a href="{% url 'lista_catalogo' %}?seccion=categorias" class="cat-filter-pill {% if not categoria_seleccionada %}is-active{% endif %}">Todas</a>
-              {% for cat in categorias %}
-                <a href="{% url 'lista_catalogo' %}?seccion=categorias&categoria={{ cat.pk }}" class="cat-filter-pill {% if categoria_seleccionada == cat.pk|stringformat:'s' %}is-active{% endif %}">
-                  {{ cat.nombre }}
-                </a>
-              {% endfor %}
-            </div>
-          </section>
-        {% endif %}
-
         {% if libro_detalle %}
           {% with d=libro_detalle.obj %}
           <section class="card-box detail-panel">
@@ -539,178 +480,237 @@
             </div>
           </section>
           {% endwith %}
-        {% endif %}
-
-        {% if es_admin and seccion != "prestamos" %}
-          <div class="section-header-inline">
-            <h3 class="section-title">
-              {% if ejemplar_editar %}Editar libro ({{ ejemplar_editar.codigo }}){% else %}Gestión de libros{% endif %}
-            </h3>
-            <button type="button" id="btn-toggle-form-libro" class="btn-primary btn-inline-action" aria-expanded="{% if ejemplar_editar %}true{% else %}false{% endif %}">
-              {% if ejemplar_editar %}Ocultar edición{% else %}+ Registrar nuevo libro{% endif %}
-            </button>
+        {% else %}
+          <div class="page-header-row">
+            <div>
+              <span class="page-kicker">Colección · Ohara</span>
+              <h2 class="page-title">
+                {% if seccion == "categorias" %}Categorías del catálogo{% elif seccion == "prestamos" %}Préstamos de libros{% else %}Catálogo de libros{% endif %}
+              </h2>
+              <p class="page-subtitle">
+                Préstamos activos: <strong>{{ prestamos_usuario_actual }} / {{ max_prestamos_usuario }}</strong> (máximo 5 días por libro).
+              </p>
+            </div>
+            <div class="stats-row">
+              <div class="stat-box">
+                <span class="stat-num">{{ total_libros }}</span>
+                <span class="stat-label">Libros</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-num">{{ total_ejemplares }}</span>
+                <span class="stat-label">Ejemplares</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-num">{{ total_disponibles }}</span>
+                <span class="stat-label">Disponibles</span>
+              </div>
+            </div>
           </div>
 
-          <section id="panel-form-libro" class="card-box book-form-box" {% if not ejemplar_editar %}style="display:none;"{% endif %}>
-            <form method="post" enctype="multipart/form-data" action="{% if ejemplar_editar %}{% url 'editar_ejemplar' ejemplar_editar.pk %}{% else %}{% url 'insertar_ejemplar' %}{% endif %}">
-              {% csrf_token %}
-              <div class="book-form-grid">
-                <div class="form-field">
-                  <label for="libro-codigo">Código</label>
-                  <input id="libro-codigo" type="text" name="codigo" placeholder="Ej. LIB-005" value="{{ ejemplar_editar.codigo|default:'' }}" required>
-                </div>
-
-                <div class="form-field form-field-wide">
-                  <label for="libro-titulo">Título del libro</label>
-                  <input id="libro-titulo" type="text" name="titulo_libro" placeholder="Escribe el título del libro" value="{{ ejemplar_editar.titulo_libro|default:'' }}" required>
-                </div>
-
-                <div class="form-field">
-                  <label for="libro-autor">Autor</label>
-                  <input id="libro-autor" type="text" name="autor" placeholder="Nombre del autor" value="{{ ejemplar_editar.autor|default:'' }}">
-                </div>
-
-                <div class="form-field">
-                  <label for="libro-cantidad">Ejemplares</label>
-                  <input id="libro-cantidad" type="number" name="cantidad" min="0" max="999" value="{{ ejemplar_editar.cantidad|default_if_none:'1' }}">
-                </div>
-
-                <div class="form-field">
-                  <label for="libro-estado">Estado</label>
-                  <select id="libro-estado" name="estado">
-                    <option value="Disponible" {% if ejemplar_editar.estado == "Disponible" %}selected{% endif %}>Disponible</option>
-                    <option value="Prestado" {% if ejemplar_editar.estado == "Prestado" %}selected{% endif %}>Prestado</option>
-                  </select>
-                </div>
-
-                <div class="form-field">
-                  <label for="libro-nueva-cat">Nueva categoría</label>
-                  <input id="libro-nueva-cat" type="text" name="nueva_categoria" placeholder="Opcional">
-                </div>
-
-                <div class="form-field">
-                  <label>Portada del libro</label>
-                  <label class="file-upload-btn">
-                    Seleccionar imagen (JPG/PNG)
-                    <input type="file" name="portada_archivo" accept="image/*">
-                  </label>
-                </div>
-              </div>
-
-              <div class="cats-group">
-                <span class="cats-label">Categorías:</span>
+          <section class="card-box">
+            <form method="get" action="{% url 'lista_catalogo' %}" class="toolbar-forms" id="form-buscar-catalogo">
+              <input type="hidden" name="seccion" value="{{ seccion }}">
+              <input type="text" class="search-input" id="input-buscar-catalogo" name="q" placeholder="Título, autor, código o categoría" value="{{ q|default:'' }}" autocomplete="off">
+              <select name="categoria" id="select-categoria-catalogo">
+                <option value="">Todas las categorías</option>
                 {% for cat in categorias %}
-                  <label>
-                    <input type="checkbox" name="categorias" value="{{ cat.pk }}"
-                      {% if cat.pk in seleccionadas %}checked{% endif %}>
+                  <option value="{{ cat.pk }}" {% if categoria_seleccionada == cat.pk|stringformat:"s" %}selected{% endif %}>
                     {{ cat.nombre }}
-                  </label>
+                  </option>
                 {% endfor %}
-              </div>
-
-              <div class="book-form-actions">
-                <button type="submit" class="btn-primary">
-                  {% if ejemplar_editar %}Guardar cambios{% else %}+ Registrar libro{% endif %}
-                </button>
-                {% if ejemplar_editar %}
-                  <a href="{% url 'lista_catalogo' %}" class="btn-secondary">Cancelar</a>
-                {% endif %}
-              </div>
+              </select>
+              <button type="submit" class="btn-primary">Buscar</button>
+              {% if q or categoria_seleccionada %}
+                <a href="{% url 'lista_catalogo' %}?seccion={{ seccion }}" class="btn-secondary">Limpiar</a>
+              {% endif %}
             </form>
           </section>
-        {% endif %}
 
-        <h3 class="section-title">
-          {% if seccion == "prestamos" %}Libros en préstamo{% else %}Tarjetero de libros{% endif %}
-        </h3>
-        <div class="grid">
-          {% for item in tarjetas_ejemplares %}
-          {% with e=item.obj %}
-          <article class="card">
-            {% if item.portada_static %}
-              <a href="{% url 'lista_catalogo' %}?seccion={{ seccion }}{% if categoria_seleccionada %}&categoria={{ categoria_seleccionada }}{% endif %}&detalle={{ e.pk }}" class="card-cover-link">
-                <img src="{% static item.portada_static %}" alt="{{ e.titulo_libro }}" class="book-cover">
-              </a>
-            {% endif %}
-            <div class="card-body">
-              <div class="book-title">
-                <a href="{% url 'lista_catalogo' %}?seccion={{ seccion }}{% if categoria_seleccionada %}&categoria={{ categoria_seleccionada }}{% endif %}&detalle={{ e.pk }}" class="book-title-link">{{ e.titulo_libro }}</a>
+          {% if seccion == "categorias" %}
+            <section class="card-box">
+              <h3 class="sub-card-title">Filtrar por categoría</h3>
+              <div class="cat-filter-bar">
+                <a href="{% url 'lista_catalogo' %}?seccion=categorias" class="cat-filter-pill {% if not categoria_seleccionada %}is-active{% endif %}">Todas</a>
+                {% for cat in categorias %}
+                  <a href="{% url 'lista_catalogo' %}?seccion=categorias&categoria={{ cat.pk }}" class="cat-filter-pill {% if categoria_seleccionada == cat.pk|stringformat:'s' %}is-active{% endif %}">
+                    {{ cat.nombre }}
+                  </a>
+                {% endfor %}
               </div>
-              <div class="meta">
-                <div><span class="label">Código:</span> {{ e.codigo }}</div>
-                <div><span class="label">Autor:</span> {{ e.autor|default:"—" }}</div>
-                <div><span class="label">Ejemplares:</span> {{ item.disponibles }} / {{ item.total_copias }}</div>
-                <div>
-                  <span class="label">Estado:</span>
-                  <span class="book-status {% if e.estado == 'Prestado' or item.disponibles == 0 %}prestado{% endif %}">
-                    {% if item.disponibles == 0 %}Agotado{% else %}{{ e.estado }}{% endif %}
-                  </span>
+            </section>
+          {% endif %}
+
+          {% if es_admin and seccion != "prestamos" %}
+            <div class="section-header-inline">
+              <h3 class="section-title">
+                {% if ejemplar_editar %}Editar libro ({{ ejemplar_editar.codigo }}){% else %}Gestión de libros{% endif %}
+              </h3>
+              <button type="button" id="btn-toggle-form-libro" class="btn-primary btn-inline-action" aria-expanded="{% if ejemplar_editar %}true{% else %}false{% endif %}">
+                {% if ejemplar_editar %}Ocultar edición{% else %}+ Registrar nuevo libro{% endif %}
+              </button>
+            </div>
+
+            <section id="panel-form-libro" class="card-box book-form-box" {% if not ejemplar_editar %}style="display:none;"{% endif %}>
+              <form method="post" enctype="multipart/form-data" action="{% if ejemplar_editar %}{% url 'editar_ejemplar' ejemplar_editar.pk %}{% else %}{% url 'insertar_ejemplar' %}{% endif %}">
+                {% csrf_token %}
+                <div class="book-form-grid">
+                  <div class="form-field">
+                    <label for="libro-codigo">Código</label>
+                    <input id="libro-codigo" type="text" name="codigo" placeholder="Ej. LIB-005" value="{{ ejemplar_editar.codigo|default:'' }}" required>
+                  </div>
+
+                  <div class="form-field form-field-wide">
+                    <label for="libro-titulo">Título del libro</label>
+                    <input id="libro-titulo" type="text" name="titulo_libro" placeholder="Escribe el título del libro" value="{{ ejemplar_editar.titulo_libro|default:'' }}" required>
+                  </div>
+
+                  <div class="form-field">
+                    <label for="libro-autor">Autor</label>
+                    <input id="libro-autor" type="text" name="autor" placeholder="Nombre del autor" value="{{ ejemplar_editar.autor|default:'' }}">
+                  </div>
+
+                  <div class="form-field">
+                    <label for="libro-cantidad">Ejemplares</label>
+                    <input id="libro-cantidad" type="number" name="cantidad" min="0" max="999" value="{{ ejemplar_editar.cantidad|default_if_none:'1' }}">
+                  </div>
+
+                  <div class="form-field">
+                    <label for="libro-estado">Estado</label>
+                    <select id="libro-estado" name="estado">
+                      <option value="Disponible" {% if ejemplar_editar.estado == "Disponible" %}selected{% endif %}>Disponible</option>
+                      <option value="Prestado" {% if ejemplar_editar.estado == "Prestado" %}selected{% endif %}>Prestado</option>
+                    </select>
+                  </div>
+
+                  <div class="form-field">
+                    <label for="libro-nueva-cat">Nueva categoría</label>
+                    <input id="libro-nueva-cat" type="text" name="nueva_categoria" placeholder="Opcional">
+                  </div>
+
+                  <div class="form-field">
+                    <label>Portada del libro</label>
+                    <label class="file-upload-btn">
+                      Seleccionar imagen (JPG/PNG)
+                      <input type="file" name="portada_archivo" accept="image/*">
+                    </label>
+                  </div>
                 </div>
-                <div>
-                  <span class="label">Categorías:</span>
-                  {% for cat in e.categorias.all %}
-                    {{ cat.nombre }}{% if not forloop.last %}, {% endif %}
-                  {% empty %}
-                    Sin categoría
+
+                <div class="cats-group">
+                  <span class="cats-label">Categorías:</span>
+                  {% for cat in categorias %}
+                    <label>
+                      <input type="checkbox" name="categorias" value="{{ cat.pk }}"
+                        {% if cat.pk in seleccionadas %}checked{% endif %}>
+                      {{ cat.nombre }}
+                    </label>
                   {% endfor %}
                 </div>
-                {% if item.detalle_prestamo %}
+
+                <div class="book-form-actions">
+                  <button type="submit" class="btn-primary">
+                    {% if ejemplar_editar %}Guardar cambios{% else %}+ Registrar libro{% endif %}
+                  </button>
+                  {% if ejemplar_editar %}
+                    <a href="{% url 'lista_catalogo' %}" class="btn-secondary">Cancelar</a>
+                  {% endif %}
+                </div>
+              </form>
+            </section>
+          {% endif %}
+
+          <h3 class="section-title">
+            {% if seccion == "prestamos" %}Libros en préstamo{% else %}Tarjetero de libros{% endif %}
+          </h3>
+          <div class="grid" id="grid-tarjetas-libros">
+            {% for item in tarjetas_ejemplares %}
+            {% with e=item.obj %}
+            <article class="card">
+              {% if item.portada_static %}
+                <a href="{% url 'lista_catalogo' %}?seccion={{ seccion }}{% if categoria_seleccionada %}&categoria={{ categoria_seleccionada }}{% endif %}&detalle={{ e.pk }}" class="card-cover-link">
+                  <img src="{% static item.portada_static %}" alt="{{ e.titulo_libro }}" class="book-cover">
+                </a>
+              {% endif %}
+              <div class="card-body">
+                <div class="book-title">
+                  <a href="{% url 'lista_catalogo' %}?seccion={{ seccion }}{% if categoria_seleccionada %}&categoria={{ categoria_seleccionada }}{% endif %}&detalle={{ e.pk }}" class="book-title-link">{{ e.titulo_libro }}</a>
+                </div>
+                <div class="meta">
+                  <div><span class="label">Código:</span> {{ e.codigo }}</div>
+                  <div><span class="label">Autor:</span> {{ e.autor|default:"—" }}</div>
+                  <div><span class="label">Ejemplares:</span> {{ item.disponibles }} / {{ item.total_copias }}</div>
                   <div>
-                    <span class="label">Entrega:</span>
-                    {{ item.detalle_prestamo.fecha_prestamo }} → {{ item.detalle_prestamo.fecha_devolucion }}
+                    <span class="label">Estado:</span>
+                    <span class="book-status {% if e.estado == 'Prestado' or item.disponibles == 0 %}prestado{% endif %}">
+                      {% if item.disponibles == 0 %}Agotado{% else %}{{ e.estado }}{% endif %}
+                    </span>
+                  </div>
+                  <div>
+                    <span class="label">Categorías:</span>
+                    {% for cat in e.categorias.all %}
+                      {{ cat.nombre }}{% if not forloop.last %}, {% endif %}
+                    {% empty %}
+                      Sin categoría
+                    {% endfor %}
+                  </div>
+                  {% if item.detalle_prestamo %}
+                    <div>
+                      <span class="label">Entrega:</span>
+                      {{ item.detalle_prestamo.fecha_prestamo }} → {{ item.detalle_prestamo.fecha_devolucion }}
+                    </div>
+                  {% endif %}
+                </div>
+
+                <div class="acciones">
+                  <a href="{% url 'lista_catalogo' %}?seccion={{ seccion }}{% if categoria_seleccionada %}&categoria={{ categoria_seleccionada }}{% endif %}&detalle={{ e.pk }}" class="btn-secondary">Abrir libro</a>
+
+                  {% if item.puede_devolver %}
+                    <button type="button" class="btn-secondary btn-toggle-devolucion" data-target="panel-devolver-card-{{ e.pk }}">
+                      Devolver
+                    </button>
+                  {% elif item.disponibles == 0 and not item.es_dueno_actual and seccion != "prestamos" %}
+                    <span class="badge-pill muted">Sin ejemplares</span>
+                  {% endif %}
+
+                  {% if es_admin and seccion != "prestamos" %}
+                    <a href="{% url 'lista_catalogo' %}?editar={{ e.pk }}" class="btn-secondary">Editar</a>
+                    <form method="post" action="{% url 'eliminar_ejemplar' e.pk %}" class="form-eliminar-libro" data-titulo="{{ e.titulo_libro }}">
+                      {% csrf_token %}
+                      <button type="submit" class="btn-delete">Borrar</button>
+                    </form>
+                  {% endif %}
+                </div>
+
+                {% if item.puede_devolver %}
+                  <div id="panel-devolver-card-{{ e.pk }}" class="card-return-box" style="display:none;">
+                    <form method="post" action="{% url 'devolver_ejemplar' e.pk %}" class="return-form">
+                      {% csrf_token %}
+                      <input type="hidden" name="seccion_origen" value="{{ seccion }}">
+                      <input type="hidden" name="categoria_origen" value="{{ categoria_seleccionada }}">
+                      <label class="card-return-label">Estado de devolución:</label>
+                      <select name="estado_devolucion" class="card-return-select select-estado-devolucion">
+                        <option value="Bueno">Bueno</option>
+                        <option value="Malo">Malo (1 semana sin prestar)</option>
+                      </select>
+                      <input type="text" name="nota_devolucion" class="card-return-input" placeholder="Observación (opcional)">
+                      <button type="submit" class="btn-primary card-return-submit">Confirmar devolución</button>
+                    </form>
                   </div>
                 {% endif %}
               </div>
-
-              <div class="acciones">
-                <a href="{% url 'lista_catalogo' %}?seccion={{ seccion }}{% if categoria_seleccionada %}&categoria={{ categoria_seleccionada }}{% endif %}&detalle={{ e.pk }}" class="btn-secondary">Abrir libro</a>
-
-                {% if item.puede_devolver %}
-                  <button type="button" class="btn-secondary btn-toggle-devolucion" data-target="panel-devolver-card-{{ e.pk }}">
-                    Devolver
-                  </button>
-                {% elif item.disponibles == 0 and not item.es_dueno_actual and seccion != "prestamos" %}
-                  <span class="badge-pill muted">Sin ejemplares</span>
-                {% endif %}
-
-                {% if es_admin and seccion != "prestamos" %}
-                  <a href="{% url 'lista_catalogo' %}?editar={{ e.pk }}" class="btn-secondary">Editar</a>
-                  <form method="post" action="{% url 'eliminar_ejemplar' e.pk %}" class="form-eliminar-libro" data-titulo="{{ e.titulo_libro }}">
-                    {% csrf_token %}
-                    <button type="submit" class="btn-delete">Borrar</button>
-                  </form>
-                {% endif %}
-              </div>
-
-              {% if item.puede_devolver %}
-                <div id="panel-devolver-card-{{ e.pk }}" class="card-return-box" style="display:none;">
-                  <form method="post" action="{% url 'devolver_ejemplar' e.pk %}" class="return-form">
-                    {% csrf_token %}
-                    <input type="hidden" name="seccion_origen" value="{{ seccion }}">
-                    <input type="hidden" name="categoria_origen" value="{{ categoria_seleccionada }}">
-                    <label class="card-return-label">Estado de devolución:</label>
-                    <select name="estado_devolucion" class="card-return-select select-estado-devolucion">
-                      <option value="Bueno">Bueno</option>
-                      <option value="Malo">Malo (1 semana sin prestar)</option>
-                    </select>
-                    <input type="text" name="nota_devolucion" class="card-return-input" placeholder="Observación (opcional)">
-                    <button type="submit" class="btn-primary card-return-submit">Confirmar devolución</button>
-                  </form>
-                </div>
-              {% endif %}
+            </article>
+            {% endwith %}
+            {% empty %}
+            <div class="card-box empty-card">
+              <p class="empty-msg">Aún no hay libros registrados o que coincidan con el filtro.</p>
             </div>
-          </article>
-          {% endwith %}
-          {% empty %}
-          <div class="card-box empty-card">
-            <p class="empty-msg">Aún no hay libros registrados o que coincidan con el filtro.</p>
+            {% endfor %}
           </div>
-          {% endfor %}
-        </div>
+        {% endif %}
       {% endif %}
     {% endif %}
   </main>
 
-  <script src="{% static 'catalogo/js/biblioteca.js' %}?v=3"></script>
+  <script src="{% static 'catalogo/js/biblioteca.js' %}?v=4"></script>
 </body>
 </html>
