@@ -18,9 +18,11 @@ from django.contrib import admin
 from django.urls import include, path
 from django.conf import settings
 from django.conf.urls.static import static
+from django.views.generic.base import RedirectView
 from catalogo import views as catalogo_views
 
 urlpatterns = [
+    path("", RedirectView.as_view(url="/catalogo/", permanent=False)),
     path("admin/", admin.site.urls),
     path("login/", catalogo_views.login_view, name="login"),
     path("registro/", catalogo_views.registro_view, name="registro"),
