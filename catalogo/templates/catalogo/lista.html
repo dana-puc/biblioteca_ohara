@@ -1,0 +1,716 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Biblioteca Ohara</title>
+  <link rel="stylesheet" href="{% static 'catalogo/css/biblioteca.css' %}?v=3">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="{% static 'catalogo/img/logo.png' %}" alt="Biblioteca Ohara" class="brand-logo" width="42" height="42">
+      <div>
+        <h1>Biblioteca Ohara</h1>
+        <p>Archivo y catálogo de libros</p>
+      </div>
+    </div>
+
+    {% if user.is_authenticated %}
+      <nav class="nav-tabs" aria-label="Secciones principales">
+        <a href="{% url 'lista_catalogo' %}?seccion=catalogo" class="nav-tab {% if seccion == 'catalogo' %}active{% endif %}">Catálogo</a>
+        <a href="{% url 'lista_catalogo' %}?seccion=categorias" class="nav-tab {% if seccion == 'categorias' %}active{% endif %}">Categorías</a>
+        <a href="{% url 'lista_catalogo' %}?seccion=prestamos" class="nav-tab {% if seccion == 'prestamos' %}active{% endif %}">Préstamos</a>
+        {% if es_admin %}
+          <a href="{% url 'lista_catalogo' %}?seccion=usuarios" class="nav-tab {% if seccion == 'usuarios' %}active{% endif %}">Usuarios</a>
+        {% endif %}
+      </nav>
+      <div class="user-actions">
+        <span class="user-greeting">Hola, <strong>{{ user.username }}</strong></span>
+        <a href="{% url 'logout' %}" class="btn-logout">Cerrar sesión</a>
+      </div>
+    {% endif %}
+  </header>
+
+  <main class="container">
+    {% if not user.is_authenticated or mostrar_login %}
+      <section class="auth-wrapper">
+        {% if modo_registro %}
+          <span class="auth-kicker">Nueva cuenta</span>
+          <h2 class="auth-title">Crear usuario</h2>
+          <p class="auth-subtitle">Elige si creas cuenta de alumno o administrador.</p>
+          {% if error %}<div class="error-msg">{{ error }}</div>{% endif %}
+          <form method="post" action="{% url 'registro' %}" novalidate>
+            {% csrf_token %}
+            <div class="auth-grid">
+              <div class="field-group full-span">
+                <label for="reg-tipo">Tipo de cuenta</label>
+                <select id="reg-tipo" name="tipo_cuenta" class="auth-select">
+                  <option value="alumno" {% if tipo_cuenta != "admin" %}selected{% endif %}>Alumno</option>
+                  <option value="admin" {% if tipo_cuenta == "admin" %}selected{% endif %}>Admin</option>
+                </select>
+              </div>
+
+              <div class="field-group full-span" id="grupo-codigo-reg" style="display:none;">
+                <label for="reg-codigo-admin">Código de administrador</label>
+                <input id="reg-codigo-admin" type="password" name="codigo_admin" placeholder="Escribe el código de acceso admin">
+              </div>
+
+              <div class="field-group">
+                <label for="reg-username">Usuario</label>
+                <input id="reg-username" type="text" name="username" placeholder="Ej. pollito99" required>
+              </div>
+
+              <div class="field-group">
+                <label for="reg-nombre">Nombre completo</label>
+                <input id="reg-nombre" type="text" name="nombre_completo" placeholder="Ej. Laura Puc">
+              </div>
+
+              <div class="field-group">
+                <label for="reg-email">Correo</label>
+                <input id="reg-email" type="email" name="email" placeholder="Ej. laura123@gmail.com">
+              </div>
+
+              <div class="field-group" id="grupo-matricula-reg">
+                <label for="reg-matricula">Matrícula</label>
+                <input id="reg-matricula" type="text" name="matricula" placeholder="Ej. S21004">
+              </div>
+
+              <div class="field-group">
+                <label for="reg-direccion">Dirección</label>
+                <input id="reg-direccion" type="text" name="direccion" placeholder="Calle y número">
+              </div>
+
+              <div class="field-group">
+                <label for="reg-municipio">Municipio</label>
+                <input id="reg-municipio" type="text" name="municipio" placeholder="Ej. Felipe Carrillo Puerto">
+              </div>
+
+              <div class="field-group full-span">
+                <label for="reg-estado">Estado</label>
+                <input id="reg-estado" type="text" name="estado" placeholder="Ej. Quintana Roo">
+              </div>
+
+              <div class="field-group">
+                <label for="reg-password">Contraseña</label>
+                <input id="reg-password" type="password" name="password" placeholder="Escribe tu contraseña" required>
+              </div>
+
+              <div class="field-group">
+                <label for="reg-password2">Confirmar contraseña</label>
+                <input id="reg-password2" type="password" name="password2" placeholder="Repite tu contraseña" required>
+              </div>
+            </div>
+
+            <button type="submit" class="btn-primary">Registrarme</button>
+          </form>
+          <p class="auth-switch">
+            ¿Ya tienes cuenta? <a href="{% url 'login' %}">Inicia sesión</a>
+          </p>
+        {% else %}
+          <span class="auth-kicker">Acceso al sistema</span>
+          <h2 class="auth-title">Iniciar sesión</h2>
+          <p class="auth-subtitle">Ingresa con tu cuenta como alumno o administrador.</p>
+          {% if error %}<div class="error-msg">{{ error }}</div>{% endif %}
+          <form method="post" action="{% url 'login' %}{% if request.GET.next %}?next={{ request.GET.next }}{% endif %}" novalidate>
+            {% csrf_token %}
+            <div class="field-group">
+              <label for="login-tipo">Iniciar sesión como</label>
+              <select id="login-tipo" name="tipo_cuenta" class="auth-select">
+                <option value="alumno" {% if tipo_cuenta != "admin" %}selected{% endif %}>Alumno</option>
+                <option value="admin" {% if tipo_cuenta == "admin" %}selected{% endif %}>Admin</option>
+              </select>
+            </div>
+            <div class="field-group" id="grupo-codigo-admin" style="display:none;">
+              <label for="login-codigo-admin">Código de administrador</label>
+              <input id="login-codigo-admin" type="password" name="codigo_admin" placeholder="Escribe el código de acceso admin">
+            </div>
+            <div class="field-group">
+              <label for="login-username">Nombre de usuario</label>
+              <input id="login-username" type="text" name="username" placeholder="Escribe tu usuario" value="{{ form_data.username|default:'' }}" required>
+            </div>
+            <div class="field-group">
+              <label for="login-password">Contraseña</label>
+              <input id="login-password" type="password" name="password" placeholder="Escribe tu contraseña" required>
+            </div>
+            <button type="submit" class="btn-primary">Entrar</button>
+          </form>
+          <p class="auth-switch">
+            ¿No tienes cuenta? <a href="{% url 'registro' %}">Crear usuario</a>
+          </p>
+        {% endif %}
+      </section>
+    {% else %}
+      {% if penalizacion_activa %}
+        <div class="penalty-banner">
+          <strong>Bloqueo de préstamos activo ({{ penalizacion_activa.dias_restantes }} día(s) restantes · hasta el {{ penalizacion_activa.hasta_fmt }}):</strong>
+          {{ penalizacion_activa.motivo }}
+        </div>
+      {% endif %}
+
+      {% if tiene_vencido_sin_devolver %}
+        <div class="penalty-banner">
+          <strong>Préstamo vencido pendiente:</strong> No podrás pedir nuevos libros hasta devolver el libro que ya pasó de su fecha límite.
+        </div>
+      {% endif %}
+
+      {% if recordatorios %}
+        <section class="reminders-box" aria-label="Recordatorios de devolución">
+          <div class="reminders-header">Recordatorios de devolución</div>
+          <ul class="reminders-list">
+            {% for rec in recordatorios %}
+              <li class="reminder-item reminder-{{ rec.tipo }}">{{ rec.mensaje }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {% if error == "codigo_duplicado" %}
+        <div class="error-msg">Ya existe un libro con ese código.</div>
+      {% elif error == "campos_obligatorios" %}
+        <div class="error-msg">El código y el título del libro son obligatorios.</div>
+      {% elif error == "usuario_obligatorio" %}
+        <div class="error-msg">El nombre de usuario es obligatorio.</div>
+      {% elif error == "usuario_duplicado" %}
+        <div class="error-msg">Ya existe un usuario con ese nombre.</div>
+      {% elif error == "sin_permiso" %}
+        <div class="error-msg">Solo el administrador puede realizar esta acción.</div>
+      {% elif error == "sin_ejemplares" %}
+        <div class="error-msg">No hay ejemplares disponibles de este libro para prestar.</div>
+      {% elif error == "solo_dueno_puede_devolver" %}
+        <div class="error-msg">Solo el usuario que pidió prestado este libro (o un admin) puede devolverlo.</div>
+      {% elif error == "ya_prestado_por_ti" %}
+        <div class="error-msg">Ya tienes prestado este libro; no puedes prestar el mismo libro más de una vez.</div>
+      {% elif error == "limite_3_prestamos" %}
+        <div class="error-msg">Alcanzaste el límite de {{ max_prestamos_usuario }} préstamos activos. Devuelve uno antes de pedir otro.</div>
+      {% elif error == "rango_5_dias" %}
+        <div class="error-msg">El préstamo debe durar entre 1 y 5 días máximo.</div>
+      {% elif error == "fecha_invalida" %}
+        <div class="error-msg">Selecciona fechas válidas de préstamo y devolución.</div>
+      {% elif error == "usuario_penalizado" %}
+        <div class="error-msg">Tienes una penalización activa y no puedes pedir préstamos por ahora.</div>
+      {% elif error == "prestamo_vencido_pendiente" %}
+        <div class="error-msg">Tienes un préstamo vencido sin devolver; devuélvelo antes de solicitar otro libro.</div>
+      {% endif %}
+
+      {% if seccion == "usuarios" and es_admin %}
+        <div class="page-header-row">
+          <div>
+            <span class="page-kicker">Administración</span>
+            <h2 class="page-title">Usuarios del sistema</h2>
+            <p class="page-subtitle">Crea, edita y administra las cuentas que acceden a Biblioteca Ohara.</p>
+          </div>
+          <div class="stats-row">
+            <div class="stat-box">
+              <span class="stat-num">{{ total_usuarios }}</span>
+              <span class="stat-label">Usuarios</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-num">{{ usuarios_activos }}</span>
+              <span class="stat-label">Activos</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-num">{{ superusuarios }}</span>
+              <span class="stat-label">Superusuarios</span>
+            </div>
+          </div>
+        </div>
+
+        <section class="card-box">
+          <form method="get" action="{% url 'lista_catalogo' %}" class="toolbar-forms">
+            <input type="hidden" name="seccion" value="usuarios">
+            <input type="text" class="search-input" name="q" placeholder="Buscar por usuario, nombre o correo" value="{{ q|default:'' }}">
+            <button type="submit" class="btn-primary">Buscar</button>
+            {% if q %}
+              <a href="{% url 'lista_catalogo' %}?seccion=usuarios" class="btn-secondary">Limpiar</a>
+            {% endif %}
+          </form>
+        </section>
+
+        <section class="card-box">
+          <h3 class="sub-card-title">
+            {% if usuario_editar %}Editar usuario ({{ usuario_editar.username }}){% else %}+ Añadir usuario{% endif %}
+          </h3>
+          <form method="post" action="{% url 'guardar_usuario' %}" class="toolbar-forms">
+            {% csrf_token %}
+            {% if usuario_editar %}
+              <input type="hidden" name="usuario_id" value="{{ usuario_editar.pk }}">
+            {% endif %}
+            <input type="text" name="username" placeholder="Usuario" value="{{ usuario_editar.username|default:'' }}" required>
+            <input type="text" name="nombre_completo" placeholder="Nombre completo" value="{% if usuario_editar %}{{ usuario_editar.get_full_name }}{% endif %}">
+            <input type="text" name="email" placeholder="Correo electrónico" value="{{ usuario_editar.email|default:'' }}">
+            <input type="text" name="direccion" placeholder="Dirección" value="{{ usuario_editar_extra.direccion|default:'' }}">
+            <input type="text" name="municipio" placeholder="Municipio" value="{{ usuario_editar_extra.municipio|default:'' }}">
+            <input type="text" name="estado" placeholder="Estado" value="{{ usuario_editar_extra.estado|default:'' }}">
+            <input type="password" name="password" placeholder="{% if usuario_editar %}Nueva contraseña (opcional){% else %}Contraseña{% endif %}" {% if not usuario_editar %}required{% endif %}>
+            <select name="rol">
+              <option value="activo" {% if usuario_editar and not usuario_editar.is_superuser and not usuario_editar.is_staff %}selected{% endif %}>Usuario activo (Alumno)</option>
+              <option value="staff" {% if usuario_editar and usuario_editar.is_staff and not usuario_editar.is_superuser %}selected{% endif %}>Staff</option>
+              <option value="superusuario" {% if usuario_editar and usuario_editar.is_superuser %}selected{% endif %}>Superusuario</option>
+            </select>
+            <label class="inline-check">
+              <input type="checkbox" name="is_active" {% if not usuario_editar or usuario_editar.is_active %}checked{% endif %}>
+              Activo
+            </label>
+            <button type="submit" class="btn-primary">
+              {% if usuario_editar %}Guardar cambios{% else %}+ Añadir usuario{% endif %}
+            </button>
+            {% if usuario_editar %}
+              <a href="{% url 'lista_catalogo' %}?seccion=usuarios" class="btn-secondary">Cancelar</a>
+            {% endif %}
+          </form>
+        </section>
+
+        <section class="card-box table-box">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Nombre completo</th>
+                <th>Correo</th>
+                <th>Dirección</th>
+                <th>Municipio</th>
+                <th>Estado</th>
+                <th>Permisos</th>
+                <th>Penalización</th>
+                <th>Último acceso</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for fila in usuarios_filas %}
+              {% with u=fila.obj pen=fila.penalizacion %}
+              <tr>
+                <td><strong>{{ u.username }}</strong></td>
+                <td>{{ u.get_full_name|default:"—" }}</td>
+                <td>{{ u.email|default:"—" }}</td>
+                <td>{{ fila.direccion|default:"—" }}</td>
+                <td>{{ fila.municipio|default:"—" }}</td>
+                <td>{{ fila.estado|default:"—" }}</td>
+                <td>
+                  {% if u.is_superuser %}
+                    <span class="badge-pill">Superusuario</span>
+                  {% elif u.is_staff %}
+                    <span class="badge-pill">Staff</span>
+                  {% endif %}
+                  <span class="badge-pill {% if not u.is_active %}muted{% endif %}">
+                    {% if u.is_active %}Activo{% else %}Inactivo{% endif %}
+                  </span>
+                </td>
+                <td>
+                  {% if pen %}
+                    <span class="badge-pill">Bloqueado hasta {{ pen.hasta_fmt }} ({{ pen.dias_restantes }}d)</span>
+                  {% else %}
+                    <span class="badge-pill muted">Sin penalización</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if u.last_login %}
+                    {{ u.last_login|date:"d/m/Y H:i" }}
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
+                <td>
+                  <div class="acciones">
+                    <a href="{% url 'lista_catalogo' %}?seccion=usuarios&editar_usuario={{ u.pk }}" class="btn-secondary">Editar</a>
+                    {% if pen %}
+                      <form method="post" action="{% url 'gestionar_penalizacion_usuario' u.pk %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="accion" value="quitar">
+                        <button type="submit" class="btn-secondary">Quitar ban</button>
+                      </form>
+                    {% else %}
+                      <form method="post" action="{% url 'gestionar_penalizacion_usuario' u.pk %}" class="toolbar-forms">
+                        {% csrf_token %}
+                        <input type="hidden" name="accion" value="aplicar">
+                        <select name="dias_penalizacion" aria-label="Duración del ban">
+                          <option value="7">7 días (1 sem)</option>
+                          <option value="30">30 días (1 mes)</option>
+                          <option value="3">3 días</option>
+                          <option value="14">14 días</option>
+                        </select>
+                        <button type="submit" class="btn-delete">Poner ban</button>
+                      </form>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+              {% endwith %}
+              {% empty %}
+              <tr>
+                <td colspan="10" class="empty-msg">No hay usuarios que coincidan con la búsqueda.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </section>
+      {% else %}
+        <div class="page-header-row">
+          <div>
+            <span class="page-kicker">Colección · Ohara</span>
+            <h2 class="page-title">
+              {% if seccion == "categorias" %}Categorías del catálogo{% elif seccion == "prestamos" %}Préstamos de libros{% else %}Catálogo de libros{% endif %}
+            </h2>
+            <p class="page-subtitle">
+              Préstamos activos: <strong>{{ prestamos_usuario_actual }} / {{ max_prestamos_usuario }}</strong> (máximo 5 días por libro).
+            </p>
+          </div>
+          <div class="stats-row">
+            <div class="stat-box">
+              <span class="stat-num">{{ total_libros }}</span>
+              <span class="stat-label">Libros</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-num">{{ total_ejemplares }}</span>
+              <span class="stat-label">Ejemplares</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-num">{{ total_disponibles }}</span>
+              <span class="stat-label">Disponibles</span>
+            </div>
+          </div>
+        </div>
+
+        <section class="card-box">
+          <form method="get" action="{% url 'lista_catalogo' %}" class="toolbar-forms">
+            <input type="hidden" name="seccion" value="{{ seccion }}">
+            <input type="text" class="search-input" name="q" placeholder="Título, autor, código o categoría" value="{{ q|default:'' }}">
+            <select name="categoria">
+              <option value="">Todas las categorías</option>
+              {% for cat in categorias %}
+                <option value="{{ cat.pk }}" {% if categoria_seleccionada == cat.pk|stringformat:"s" %}selected{% endif %}>
+                  {{ cat.nombre }}
+                </option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="btn-primary">Buscar</button>
+            {% if q or categoria_seleccionada %}
+              <a href="{% url 'lista_catalogo' %}?seccion={{ seccion }}" class="btn-secondary">Limpiar</a>
+            {% endif %}
+          </form>
+        </section>
+
+        {% if seccion == "categorias" %}
+          <section class="card-box">
+            <h3 class="sub-card-title">Filtrar por categoría</h3>
+            <div class="cat-filter-bar">
+              <a href="{% url 'lista_catalogo' %}?seccion=categorias" class="cat-filter-pill {% if not categoria_seleccionada %}is-active{% endif %}">Todas</a>
+              {% for cat in categorias %}
+                <a href="{% url 'lista_catalogo' %}?seccion=categorias&categoria={{ cat.pk }}" class="cat-filter-pill {% if categoria_seleccionada == cat.pk|stringformat:'s' %}is-active{% endif %}">
+                  {{ cat.nombre }}
+                </a>
+              {% endfor %}
+            </div>
+          </section>
+        {% endif %}
+
+        {% if libro_detalle %}
+          {% with d=libro_detalle.obj %}
+          <section class="card-box detail-panel">
+            <div class="detail-side-layout">
+              {% if libro_detalle.portada_static %}
+                <div class="detail-cover-col">
+                  <img src="{% static libro_detalle.portada_static %}" alt="{{ d.titulo_libro }}" class="detail-cover-side" width="126" height="176">
+                </div>
+              {% endif %}
+              <div class="detail-info-col">
+                <div class="detail-top-row">
+                  <div>
+                    <span class="page-kicker">Detalle del libro · {{ d.codigo }}</span>
+                    <h3 class="detail-title">{{ d.titulo_libro }}</h3>
+                  </div>
+                  <a href="{% url 'lista_catalogo' %}?seccion={{ seccion }}{% if categoria_seleccionada %}&categoria={{ categoria_seleccionada }}{% endif %}" class="btn-secondary">Cerrar</a>
+                </div>
+
+                <div class="detail-meta-list">
+                  <p class="detail-meta"><strong>Autor:</strong> {{ d.autor|default:"No especificado" }}</p>
+                  <p class="detail-meta"><strong>Ejemplares:</strong> {{ libro_detalle.disponibles }} / {{ libro_detalle.total_copias }} disponibles</p>
+                  <p class="detail-meta">
+                    <strong>Categorías:</strong>
+                    {% for cat in d.categorias.all %}<span class="badge-pill">{{ cat.nombre }}</span>{% empty %}<span class="badge-pill muted">Sin categoría</span>{% endfor %}
+                  </p>
+                </div>
+
+                {% if libro_detalle.detalle_prestamo %}
+                  <div class="loan-info-banner">
+                    Prestado del <strong>{{ libro_detalle.detalle_prestamo.fecha_prestamo }}</strong>
+                    al <strong>{{ libro_detalle.detalle_prestamo.fecha_devolucion }}</strong>
+                    ({{ libro_detalle.detalle_prestamo.dias }} día(s) · {{ libro_detalle.detalle_prestamo.estado_entrega }}).
+                  </div>
+                {% endif %}
+
+                <div class="acciones">
+                  {% if libro_detalle.puede_prestar and seccion != "prestamos" %}
+                    <button type="button" id="btn-abrir-prestamo-ficha" class="btn-primary btn-inline-action" aria-expanded="{% if mostrar_form_prestamo %}true{% else %}false{% endif %}">
+                      Solicitar préstamo
+                    </button>
+                  {% elif libro_detalle.es_dueno_actual %}
+                    <span class="badge-pill">Ya lo tienes prestado</span>
+                  {% elif libro_detalle.bloqueado_penalizacion %}
+                    <span class="badge-pill muted">Bloqueado por penalización</span>
+                  {% elif libro_detalle.bloqueado_vencido %}
+                    <span class="badge-pill muted">Tienes un préstamo vencido</span>
+                  {% elif libro_detalle.limite_alcanzado %}
+                    <span class="badge-pill muted">Límite de 3 préstamos alcanzado</span>
+                  {% endif %}
+
+                  {% if libro_detalle.puede_devolver %}
+                    <button type="button" class="btn-secondary btn-toggle-devolucion" data-target="panel-devolver-detalle-{{ d.pk }}">
+                      Devolver libro
+                    </button>
+                  {% endif %}
+
+                  {% if es_admin and seccion != "prestamos" %}
+                    <a href="{% url 'lista_catalogo' %}?editar={{ d.pk }}" class="btn-secondary">Editar libro</a>
+                  {% endif %}
+                </div>
+
+                {% if libro_detalle.puede_devolver %}
+                  <div id="panel-devolver-detalle-{{ d.pk }}" class="inline-return-box" style="display:none;">
+                    <h4 class="sub-card-title">¿En qué estado devuelves el libro?</h4>
+                    <form method="post" action="{% url 'devolver_ejemplar' d.pk %}" class="return-form">
+                      {% csrf_token %}
+                      <input type="hidden" name="seccion_origen" value="{{ seccion }}">
+                      <input type="hidden" name="categoria_origen" value="{{ categoria_seleccionada }}">
+                      <div class="book-form-grid">
+                        <div class="form-field">
+                          <label for="estado-dev-det-{{ d.pk }}">Estado físico</label>
+                          <select id="estado-dev-det-{{ d.pk }}" name="estado_devolucion" class="select-estado-devolucion">
+                            <option value="Bueno">Bueno</option>
+                            <option value="Malo">Malo (1 semana sin prestar)</option>
+                          </select>
+                        </div>
+                        <div class="form-field form-field-wide">
+                          <label for="nota-dev-det-{{ d.pk }}">Detalle o comentario</label>
+                          <input id="nota-dev-det-{{ d.pk }}" type="text" name="nota_devolucion" placeholder="Ej. Hojas dobladas, mancha o sin novedades">
+                        </div>
+                      </div>
+                      <p class="return-warning-note">Si el estado es <strong>Malo</strong>, se aplicará una penalización de <strong>7 días</strong> sin poder solicitar préstamos.</p>
+                      <div class="book-form-actions">
+                        <button type="submit" class="btn-primary">Confirmar devolución</button>
+                      </div>
+                    </form>
+                  </div>
+                {% endif %}
+
+                {% if libro_detalle.puede_prestar and seccion != "prestamos" %}
+                  <div id="panel-prestamo-en-ficha" class="inline-loan-box" {% if not mostrar_form_prestamo %}style="display:none;"{% endif %}>
+                    <h4 class="sub-card-title">Datos del préstamo (máx. 5 días)</h4>
+                    <form method="post" action="{% url 'prestar_ejemplar' d.pk %}" id="form-solicitud-prestamo">
+                      {% csrf_token %}
+                      <input type="hidden" name="seccion_origen" value="{{ seccion }}">
+                      <input type="hidden" name="categoria_origen" value="{{ categoria_seleccionada }}">
+                      <input type="hidden" name="detalle_origen" value="{{ d.pk }}">
+                      <div class="book-form-grid">
+                        <div class="form-field">
+                          <label for="prestamo-inicio">Fecha de préstamo</label>
+                          <input id="prestamo-inicio" type="date" name="fecha_prestamo" value="{{ hoy_iso }}" min="{{ hoy_iso }}" required>
+                        </div>
+
+                        <div class="form-field">
+                          <label for="prestamo-devolucion">Fecha de devolución</label>
+                          <input id="prestamo-devolucion" type="date" name="fecha_devolucion_estimada" value="{{ max_devolucion_iso }}" min="{{ hoy_iso }}" max="{{ max_devolucion_iso }}" required>
+                        </div>
+
+                        <div class="form-field">
+                          <label for="prestamo-estado-entrega">Estado físico</label>
+                          <select id="prestamo-estado-entrega" name="estado_entrega">
+                            <option value="Buen estado">Buen estado</option>
+                            <option value="Con desgaste leve">Con desgaste leve</option>
+                            <option value="Nuevo">Nuevo</option>
+                          </select>
+                        </div>
+
+                        <div class="form-field">
+                          <label for="prestamo-obs">Observaciones</label>
+                          <input id="prestamo-obs" type="text" name="observaciones" placeholder="Opcional">
+                        </div>
+                      </div>
+
+                      <div class="book-form-actions">
+                        <button type="submit" class="btn-primary">Confirmar préstamo</button>
+                      </div>
+                    </form>
+                  </div>
+                {% endif %}
+              </div>
+            </div>
+          </section>
+          {% endwith %}
+        {% endif %}
+
+        {% if es_admin and seccion != "prestamos" %}
+          <div class="section-header-inline">
+            <h3 class="section-title">
+              {% if ejemplar_editar %}Editar libro ({{ ejemplar_editar.codigo }}){% else %}Gestión de libros{% endif %}
+            </h3>
+            <button type="button" id="btn-toggle-form-libro" class="btn-primary btn-inline-action" aria-expanded="{% if ejemplar_editar %}true{% else %}false{% endif %}">
+              {% if ejemplar_editar %}Ocultar edición{% else %}+ Registrar nuevo libro{% endif %}
+            </button>
+          </div>
+
+          <section id="panel-form-libro" class="card-box book-form-box" {% if not ejemplar_editar %}style="display:none;"{% endif %}>
+            <form method="post" enctype="multipart/form-data" action="{% if ejemplar_editar %}{% url 'editar_ejemplar' ejemplar_editar.pk %}{% else %}{% url 'insertar_ejemplar' %}{% endif %}">
+              {% csrf_token %}
+              <div class="book-form-grid">
+                <div class="form-field">
+                  <label for="libro-codigo">Código</label>
+                  <input id="libro-codigo" type="text" name="codigo" placeholder="Ej. LIB-005" value="{{ ejemplar_editar.codigo|default:'' }}" required>
+                </div>
+
+                <div class="form-field form-field-wide">
+                  <label for="libro-titulo">Título del libro</label>
+                  <input id="libro-titulo" type="text" name="titulo_libro" placeholder="Escribe el título del libro" value="{{ ejemplar_editar.titulo_libro|default:'' }}" required>
+                </div>
+
+                <div class="form-field">
+                  <label for="libro-autor">Autor</label>
+                  <input id="libro-autor" type="text" name="autor" placeholder="Nombre del autor" value="{{ ejemplar_editar.autor|default:'' }}">
+                </div>
+
+                <div class="form-field">
+                  <label for="libro-cantidad">Ejemplares</label>
+                  <input id="libro-cantidad" type="number" name="cantidad" min="0" max="999" value="{{ ejemplar_editar.cantidad|default_if_none:'1' }}">
+                </div>
+
+                <div class="form-field">
+                  <label for="libro-estado">Estado</label>
+                  <select id="libro-estado" name="estado">
+                    <option value="Disponible" {% if ejemplar_editar.estado == "Disponible" %}selected{% endif %}>Disponible</option>
+                    <option value="Prestado" {% if ejemplar_editar.estado == "Prestado" %}selected{% endif %}>Prestado</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="libro-nueva-cat">Nueva categoría</label>
+                  <input id="libro-nueva-cat" type="text" name="nueva_categoria" placeholder="Opcional">
+                </div>
+
+                <div class="form-field">
+                  <label>Portada del libro</label>
+                  <label class="file-upload-btn">
+                    Seleccionar imagen (JPG/PNG)
+                    <input type="file" name="portada_archivo" accept="image/*">
+                  </label>
+                </div>
+              </div>
+
+              <div class="cats-group">
+                <span class="cats-label">Categorías:</span>
+                {% for cat in categorias %}
+                  <label>
+                    <input type="checkbox" name="categorias" value="{{ cat.pk }}"
+                      {% if cat.pk in seleccionadas %}checked{% endif %}>
+                    {{ cat.nombre }}
+                  </label>
+                {% endfor %}
+              </div>
+
+              <div class="book-form-actions">
+                <button type="submit" class="btn-primary">
+                  {% if ejemplar_editar %}Guardar cambios{% else %}+ Registrar libro{% endif %}
+                </button>
+                {% if ejemplar_editar %}
+                  <a href="{% url 'lista_catalogo' %}" class="btn-secondary">Cancelar</a>
+                {% endif %}
+              </div>
+            </form>
+          </section>
+        {% endif %}
+
+        <h3 class="section-title">
+          {% if seccion == "prestamos" %}Libros en préstamo{% else %}Tarjetero de libros{% endif %}
+        </h3>
+        <div class="grid">
+          {% for item in tarjetas_ejemplares %}
+          {% with e=item.obj %}
+          <article class="card">
+            {% if item.portada_static %}
+              <a href="{% url 'lista_catalogo' %}?seccion={{ seccion }}{% if categoria_seleccionada %}&categoria={{ categoria_seleccionada }}{% endif %}&detalle={{ e.pk }}" class="card-cover-link">
+                <img src="{% static item.portada_static %}" alt="{{ e.titulo_libro }}" class="book-cover">
+              </a>
+            {% endif %}
+            <div class="card-body">
+              <div class="book-title">
+                <a href="{% url 'lista_catalogo' %}?seccion={{ seccion }}{% if categoria_seleccionada %}&categoria={{ categoria_seleccionada }}{% endif %}&detalle={{ e.pk }}" class="book-title-link">{{ e.titulo_libro }}</a>
+              </div>
+              <div class="meta">
+                <div><span class="label">Código:</span> {{ e.codigo }}</div>
+                <div><span class="label">Autor:</span> {{ e.autor|default:"—" }}</div>
+                <div><span class="label">Ejemplares:</span> {{ item.disponibles }} / {{ item.total_copias }}</div>
+                <div>
+                  <span class="label">Estado:</span>
+                  <span class="book-status {% if e.estado == 'Prestado' or item.disponibles == 0 %}prestado{% endif %}">
+                    {% if item.disponibles == 0 %}Agotado{% else %}{{ e.estado }}{% endif %}
+                  </span>
+                </div>
+                <div>
+                  <span class="label">Categorías:</span>
+                  {% for cat in e.categorias.all %}
+                    {{ cat.nombre }}{% if not forloop.last %}, {% endif %}
+                  {% empty %}
+                    Sin categoría
+                  {% endfor %}
+                </div>
+                {% if item.detalle_prestamo %}
+                  <div>
+                    <span class="label">Entrega:</span>
+                    {{ item.detalle_prestamo.fecha_prestamo }} → {{ item.detalle_prestamo.fecha_devolucion }}
+                  </div>
+                {% endif %}
+              </div>
+
+              <div class="acciones">
+                <a href="{% url 'lista_catalogo' %}?seccion={{ seccion }}{% if categoria_seleccionada %}&categoria={{ categoria_seleccionada }}{% endif %}&detalle={{ e.pk }}" class="btn-secondary">Abrir libro</a>
+
+                {% if item.puede_devolver %}
+                  <button type="button" class="btn-secondary btn-toggle-devolucion" data-target="panel-devolver-card-{{ e.pk }}">
+                    Devolver
+                  </button>
+                {% elif item.disponibles == 0 and not item.es_dueno_actual and seccion != "prestamos" %}
+                  <span class="badge-pill muted">Sin ejemplares</span>
+                {% endif %}
+
+                {% if es_admin and seccion != "prestamos" %}
+                  <a href="{% url 'lista_catalogo' %}?editar={{ e.pk }}" class="btn-secondary">Editar</a>
+                  <form method="post" action="{% url 'eliminar_ejemplar' e.pk %}" class="form-eliminar-libro" data-titulo="{{ e.titulo_libro }}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-delete">Borrar</button>
+                  </form>
+                {% endif %}
+              </div>
+
+              {% if item.puede_devolver %}
+                <div id="panel-devolver-card-{{ e.pk }}" class="card-return-box" style="display:none;">
+                  <form method="post" action="{% url 'devolver_ejemplar' e.pk %}" class="return-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="seccion_origen" value="{{ seccion }}">
+                    <input type="hidden" name="categoria_origen" value="{{ categoria_seleccionada }}">
+                    <label class="card-return-label">Estado de devolución:</label>
+                    <select name="estado_devolucion" class="card-return-select select-estado-devolucion">
+                      <option value="Bueno">Bueno</option>
+                      <option value="Malo">Malo (1 semana sin prestar)</option>
+                    </select>
+                    <input type="text" name="nota_devolucion" class="card-return-input" placeholder="Observación (opcional)">
+                    <button type="submit" class="btn-primary card-return-submit">Confirmar devolución</button>
+                  </form>
+                </div>
+              {% endif %}
+            </div>
+          </article>
+          {% endwith %}
+          {% empty %}
+          <div class="card-box empty-card">
+            <p class="empty-msg">Aún no hay libros registrados o que coincidan con el filtro.</p>
+          </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endif %}
+  </main>
+
+  <script src="{% static 'catalogo/js/biblioteca.js' %}?v=3"></script>
+</body>
+</html>
